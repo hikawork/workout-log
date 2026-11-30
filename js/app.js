@@ -108,6 +108,16 @@
     });
     Repo.initSavedFileHandle();
     renderAll();
+    registerServiceWorker();
+  }
+
+  /**
+   * 오프라인 지원 및 PWA 설치를 위한 Service Worker 등록
+   */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!window.location.protocol.startsWith('http')) return;
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
   /**
@@ -254,6 +264,20 @@
   }
 
   /**
+   * 종목 모달의 기록 방식(세트/시간)에 맞춰 중량·이동 거리 옵션 표시 동기화
+   */
+  function syncCustomExerciseExtraOptions() {
+    const selectedType =
+      document.querySelector('input[name="custom-ex-type"]:checked')?.value ||
+      Models.RECORD_TYPES.SETS;
+    const isTime = selectedType === Models.RECORD_TYPES.TIME;
+    const weightOpt = document.getElementById('custom-ex-weight-opt');
+    const distOpt = document.getElementById('custom-ex-distance-opt');
+    if (weightOpt) weightOpt.style.display = isTime ? 'none' : 'flex';
+    if (distOpt) distOpt.style.display = isTime ? 'flex' : 'none';
+  }
+
+  /**
    * 운동 종목 추가 / 수정 모달 열기
    */
   function openExerciseModal(targetEx = null) {
@@ -263,6 +287,8 @@
     const nameEl = document.getElementById('custom-ex-name');
     const iconHiddenEl = document.getElementById('custom-ex-icon');
     const catHiddenEl = document.getElementById('custom-ex-category');
+    const hasWeightEl = document.getElementById('custom-ex-has-weight');
+    const hasDistEl = document.getElementById('custom-ex-has-distance');
     const selectableKeys = Icons.getCustomSelectableIcons().map((o) => o.key);
 
     if (targetEx) {
@@ -287,6 +313,8 @@
         `input[name="custom-ex-type"][value="${targetEx.recordType}"]`
       );
       if (radio) radio.checked = true;
+      if (hasWeightEl) hasWeightEl.checked = Boolean(targetEx.hasWeight);
+      if (hasDistEl) hasDistEl.checked = Boolean(targetEx.hasDistance);
     } else {
       state.editingExerciseId = null;
       if (titleEl) titleEl.textContent = '나만의 운동 종목 추가';
@@ -299,8 +327,11 @@
 
       const defaultRadio = document.querySelector('input[name="custom-ex-type"][value="sets"]');
       if (defaultRadio) defaultRadio.checked = true;
+      if (hasWeightEl) hasWeightEl.checked = true;
+      if (hasDistEl) hasDistEl.checked = false;
     }
 
+    syncCustomExerciseExtraOptions();
     renderCustomCategoryPicker();
     renderCustomIconPicker();
     modal?.classList.add('open');
@@ -556,7 +587,7 @@
     const hasDeletedDefaults = Repo.getDeletedDefaultIds().length > 0;
 
     const html = exercises
-      .map((ex) => {
+      .map((ex, idx) => {
         const isSelected = ex.id === state.selectedExerciseId;
         const recordedCount = recordedCounts[ex.id] || 0;
         const isRecorded = recordedCount > 0;
@@ -573,18 +604,31 @@
         const deleteBtn = state.isManagingExercises
           ? `<button type="button" class="delete-custom-ex-btn" data-delete-ex="${ex.id}" title="${escapeHtml(ex.name)} 종목 삭제">✕</button>`
           : '';
+        const bottomTagOrOrderHtml = state.isManagingExercises
+          ? `
+            <div class="ex-manage-order-row">
+              <button type="button" class="ex-order-btn" data-move-ex="${ex.id}" data-move-dir="-1" title="앞으로 이동" ${
+              idx === 0 ? 'disabled' : ''
+            }>◀</button>
+              <span class="drag-handle ex-drag-handle" title="끌어서 순서 변경">⋮⋮</span>
+              <button type="button" class="ex-order-btn" data-move-ex="${ex.id}" data-move-dir="1" title="뒤로 이동" ${
+              idx === exercises.length - 1 ? 'disabled' : ''
+            }>▶</button>
+            </div>
+          `
+          : `<span class="ex-type-tag">${typeLabel}</span>`;
         return `
           <div class="exercise-chip ${isSelected ? 'selected' : ''} ${
           isRecorded ? 'recorded' : ''
         }" draggable="true" data-ex-id="${ex.id}" title="${
-          state.isManagingExercises ? '클릭하여 종목 수정 / 끌어서 순서 변경' : '끌어서 순서 변경'
+          state.isManagingExercises ? '클릭하여 종목 수정 / ◀▶ 또는 끌어서 순서 변경' : '끌어서 순서 변경'
         }">
             ${recordedBadge}
             ${editBtn}
             ${deleteBtn}
             ${Icons.renderExerciseBadge(ex.id, ex.icon, 'md')}
             <span class="ex-name">${escapeHtml(ex.name)}</span>
-            <span class="ex-type-tag">${typeLabel}</span>
+            ${bottomTagOrOrderHtml}
           </div>
         `;
       })
@@ -764,6 +808,20 @@
       `;
     }
 
+    const lastLog = !isEditing
+      ? Repo.getAllLogs().find((l) => l.exerciseId === ex.id)
+      : null;
+    const lastLogRecallHtml = lastLog
+      ? `
+        <div class="last-log-recall-row">
+          <button type="button" class="last-log-recall-btn" id="apply-last-log-btn" title="이 종목의 가장 최근 기록 수치를 입력 칸에 채웁니다">
+            <span>↺ 직전 기록 채우기</span>
+            <span class="last-log-recall-meta">${Models.formatLogSummary(lastLog)}</span>
+          </button>
+        </div>
+      `
+      : '';
+
     container.innerHTML = `
       <div class="selected-exercise-banner ${isEditing ? 'editing-mode' : ''}">
         <div class="selected-ex-title">
@@ -776,6 +834,8 @@
           ${isTimeMode ? 'TIME MODE' : 'SETS × REPS'}
         </span>
       </div>
+
+      ${lastLogRecallHtml}
 
       ${fieldsHtml}
 
@@ -796,6 +856,9 @@
             </button>
             <button type="button" class="secondary-btn" id="add-as-new-workout-btn" title="기존 기록을 유지하고 별도 세트로 하나 더 추가합니다">
               + 새로 추가
+            </button>
+            <button type="button" class="secondary-btn" id="cancel-edit-workout-btn">
+              취소
             </button>
           `
             : `
@@ -1684,8 +1747,26 @@
       }
     });
 
-    // 운동 종목 선택 & 종목 수정/삭제(기본/커스텀 모두 지원) 및 복원 이벤트 위임
+    // 운동 종목 선택 & 종목 수정/삭제/순서이동(기본/커스텀 모두 지원) 및 복원 이벤트 위임
     document.getElementById('exercise-grid')?.addEventListener('click', (e) => {
+      const moveBtn = e.target.closest('[data-move-ex]');
+      if (moveBtn) {
+        e.stopPropagation();
+        const exId = moveBtn.dataset.moveEx;
+        const dir = Number(moveBtn.dataset.moveDir) || 0;
+        const ids = Repo.getAllExercises().map((item) => item.id);
+        const idx = ids.indexOf(exId);
+        const targetIdx = idx + dir;
+        if (idx !== -1 && targetIdx >= 0 && targetIdx < ids.length) {
+          const temp = ids[idx];
+          ids[idx] = ids[targetIdx];
+          ids[targetIdx] = temp;
+          Repo.saveExerciseOrder(ids);
+          renderExerciseGrid();
+        }
+        return;
+      }
+
       const editBtn = e.target.closest('[data-edit-ex]');
       if (editBtn) {
         e.stopPropagation();
@@ -1812,6 +1893,32 @@
           state.form[field] = Math.max(0, (Number(state.form[field]) || 0) + val);
         }
         renderInputForm();
+        return;
+      }
+
+      if (e.target.closest('#apply-last-log-btn')) {
+        const lastLog = Repo.getAllLogs().find((l) => l.exerciseId === state.selectedExerciseId);
+        if (lastLog) {
+          if (lastLog.recordType === Models.RECORD_TYPES.TIME) {
+            state.form.minutes =
+              lastLog.minutes !== undefined && lastLog.minutes !== null ? Number(lastLog.minutes) : 0;
+            state.form.seconds = Number(lastLog.seconds) || 0;
+            state.form.distanceKm = lastLog.distanceKm ?? '';
+          } else {
+            state.form.reps = lastLog.reps || '';
+            state.form.sets = lastLog.sets || '';
+            state.form.weightKg = lastLog.weightKg ?? '';
+          }
+          renderInputForm();
+          showToast('직전 기록 수치를 채웠습니다!');
+        }
+        return;
+      }
+
+      if (e.target.closest('#cancel-edit-workout-btn')) {
+        applyDefaultFormForExercise(state.selectedExerciseId, false);
+        renderAll();
+        showToast('수정을 취소했습니다.');
         return;
       }
 
@@ -2075,8 +2182,37 @@
       renderCustomIconPicker();
     });
 
+    document.querySelectorAll('input[name="custom-ex-type"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        syncCustomExerciseExtraOptions();
+      });
+    });
+
     document.getElementById('close-custom-ex-modal')?.addEventListener('click', () => {
+      state.editingExerciseId = null;
       document.getElementById('custom-ex-modal')?.classList.remove('open');
+    });
+
+    // 모달 배경 클릭 및 ESC 키로 닫기 지원
+    document.getElementById('custom-ex-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'custom-ex-modal') {
+        state.editingExerciseId = null;
+        e.currentTarget.classList.remove('open');
+      }
+    });
+
+    document.getElementById('balance-config-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'balance-config-modal') {
+        e.currentTarget.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        state.editingExerciseId = null;
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+        document.getElementById('theme-picker-popover')?.classList.remove('open');
+      }
     });
 
     document.getElementById('save-custom-ex-btn')?.addEventListener('click', () => {
@@ -2084,6 +2220,8 @@
       const iconEl = document.getElementById('custom-ex-icon');
       const catEl = document.getElementById('custom-ex-category');
       const typeEl = document.querySelector('input[name="custom-ex-type"]:checked');
+      const hasWeightEl = document.getElementById('custom-ex-has-weight');
+      const hasDistEl = document.getElementById('custom-ex-has-distance');
 
       const name = (nameEl?.value || '').trim();
       if (!name) {
@@ -2091,11 +2229,14 @@
         return;
       }
 
+      const recordType = typeEl?.value || Models.RECORD_TYPES.SETS;
       const payload = {
         name,
         icon: iconEl?.value || 'custom_flame',
         categoryKey: catEl?.value || state.customCategoryKey || 'strength',
-        recordType: typeEl?.value || Models.RECORD_TYPES.SETS,
+        recordType,
+        hasWeight: recordType === Models.RECORD_TYPES.SETS ? Boolean(hasWeightEl?.checked) : false,
+        hasDistance: recordType === Models.RECORD_TYPES.TIME ? Boolean(hasDistEl?.checked) : false,
       };
 
       if (state.editingExerciseId) {

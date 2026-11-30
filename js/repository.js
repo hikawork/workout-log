@@ -247,8 +247,14 @@ window.WorkoutRepository = (function () {
       categoryKey,
       category: categoryMeta.label,
       recordType,
-      hasDistance: recordType === window.WorkoutModels.RECORD_TYPES.TIME,
-      hasWeight: recordType === window.WorkoutModels.RECORD_TYPES.SETS,
+      hasDistance:
+        typeof params.hasDistance === 'boolean'
+          ? params.hasDistance
+          : recordType === window.WorkoutModels.RECORD_TYPES.TIME,
+      hasWeight:
+        typeof params.hasWeight === 'boolean'
+          ? params.hasWeight
+          : recordType === window.WorkoutModels.RECORD_TYPES.SETS,
       defaultMinutes: 30,
       defaultReps: 12,
       defaultSets: 3,
@@ -272,8 +278,14 @@ window.WorkoutRepository = (function () {
       params.categoryKey ||
       window.WorkoutModels.resolveCategoryKey({ ...params, recordType }, getAllExercises());
     const categoryLabel = window.WorkoutModels.getCategoryMeta(categoryKey).label;
-    const hasDistance = recordType === window.WorkoutModels.RECORD_TYPES.TIME;
-    const hasWeight = recordType === window.WorkoutModels.RECORD_TYPES.SETS;
+    const hasDistance =
+      typeof params.hasDistance === 'boolean'
+        ? params.hasDistance
+        : recordType === window.WorkoutModels.RECORD_TYPES.TIME;
+    const hasWeight =
+      typeof params.hasWeight === 'boolean'
+        ? params.hasWeight
+        : recordType === window.WorkoutModels.RECORD_TYPES.SETS;
 
     const customs = getCustomExercises();
     const customIdx = customs.findIndex((ex) => ex.id === exerciseId);
