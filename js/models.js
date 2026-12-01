@@ -308,66 +308,119 @@ window.WorkoutModels = (function () {
   }
 
   /**
-   * 운동 기록 객체 생성 헬퍼
+   * 안전한 식별자 문자열 정제 (HTML 속성/CSS 셀렉터 인젝션 방지)
    */
-  function createWorkoutLog(params) {
+  function sanitizeIdentifier(raw, fallback) {
+    const cleaned = String(raw || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 64);
+    return cleaned || fallback;
+  }
+
+  /**
+   * YYYY-MM-DD 형식의 유효한 날짜 문자열 여부 확인
+   */
+  function isValidDateKey(str) {
+    if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
+  /**
+   * 운동 기록 객체 생성 헬퍼 (입력 타입/범위 정규화 포함)
+   */
+  function createWorkoutLog(params = {}) {
     const now = new Date().toISOString();
-    const recordType = params.recordType || RECORD_TYPES.TIME;
+    const recordType =
+      params.recordType === RECORD_TYPES.SETS ? RECORD_TYPES.SETS : RECORD_TYPES.TIME;
 
     let normMinutes = null;
     let normSeconds = null;
     if (recordType === RECORD_TYPES.TIME) {
-      const rawMin = Math.max(0, Number(params.minutes) || 0);
-      const rawSec = Math.max(0, Number(params.seconds) || 0);
+      const rawMin = Math.max(0, Math.min(6000, Number(params.minutes) || 0));
+      const rawSec = Math.max(0, Math.min(360000, Number(params.seconds) || 0));
       const totalSec = Math.max(1, Math.round(rawMin * 60 + rawSec));
       normMinutes = Math.floor(totalSec / 60);
       normSeconds = totalSec % 60;
     }
 
-    return {
-      id: params.id || `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      date: params.date || formatDateKey(),
-      exerciseId: params.exerciseId,
-      exerciseName: params.exerciseName,
-      exerciseIcon: params.exerciseIcon || '🔥',
-      categoryKey: params.categoryKey || null,
+    const rawDist = Number(params.distanceKm);
+    const normDist =
+      recordType === RECORD_TYPES.TIME && Number.isFinite(rawDist) && rawDist > 0
+        ? Math.min(10000, Math.round(rawDist * 100) / 100)
+        : null;
+
+    const rawWeight = Number(params.weightKg);
+    const normWeight =
+      recordType === RECORD_TYPES.SETS && Number.isFinite(rawWeight) && rawWeight > 0
+        ? Math.min(5000, Math.round(rawWeight * 100) / 100)
+        : null;
+
+    const validCategoryKeys = new Set(EXERCISE_CATEGORIES.map((c) => c.key));
+    const safeCategoryKey =
+      typeof params.categoryKey === 'string' && validCategoryKeys.has(params.categoryKey)
+        ? params.categoryKey
+        : null;
+
+    const logObj = {
+      id: sanitizeIdentifier(
+        params.id,
+        `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      ),
+      date: isValidDateKey(params.date) ? params.date : formatDateKey(),
+      exerciseId: sanitizeIdentifier(params.exerciseId, 'custom'),
+      exerciseName: String(params.exerciseName || '운동').trim().slice(0, 60) || '운동',
+      exerciseIcon: String(params.exerciseIcon || '🔥').trim().slice(0, 32) || '🔥',
+      categoryKey: safeCategoryKey,
       recordType,
       // 시간 중심 기록 필드 (분 + 초)
       minutes: normMinutes,
       seconds: normSeconds,
-      distanceKm:
-        recordType === RECORD_TYPES.TIME && params.distanceKm
-          ? Math.max(0, Number(params.distanceKm))
-          : null,
+      distanceKm: normDist,
       // 횟수 x 세트 중심 기록 필드
-      reps: recordType === RECORD_TYPES.SETS ? Math.max(1, Number(params.reps) || 0) : null,
-      sets: recordType === RECORD_TYPES.SETS ? Math.max(1, Number(params.sets) || 0) : null,
-      weightKg:
-        recordType === RECORD_TYPES.SETS && params.weightKg
-          ? Math.max(0, Number(params.weightKg))
+      reps:
+        recordType === RECORD_TYPES.SETS
+          ? Math.max(1, Math.min(10000, Math.floor(Number(params.reps) || 0)))
           : null,
+      sets:
+        recordType === RECORD_TYPES.SETS
+          ? Math.max(1, Math.min(1000, Math.floor(Number(params.sets) || 0)))
+          : null,
+      weightKg: normWeight,
       // 공통 메모 및 타임스탬프
-      note: (params.note || '').trim(),
-      createdAt: params.createdAt || now,
+      note: String(params.note || '').trim().slice(0, 200),
+      createdAt: typeof params.createdAt === 'string' ? params.createdAt.slice(0, 40) : now,
       updatedAt: now,
     };
+
+    if (typeof params.sortOrder === 'number' && Number.isFinite(params.sortOrder)) {
+      logObj.sortOrder = Math.floor(params.sortOrder);
+    }
+    return logObj;
   }
 
   /**
    * 운동 기록 한 줄 요약 텍스트 생성
    */
   function formatLogSummary(log) {
+    if (!log || typeof log !== 'object') return '';
     if (log.recordType === RECORD_TYPES.TIME) {
       let text = formatDuration(log.minutes, log.seconds);
-      if (log.distanceKm && log.distanceKm > 0) {
-        text += ` · ${log.distanceKm}km`;
+      const dist = Number(log.distanceKm);
+      if (Number.isFinite(dist) && dist > 0) {
+        text += ` · ${Math.round(dist * 100) / 100}km`;
       }
       return text;
     } else {
-      const totalReps = (log.reps || 0) * (log.sets || 0);
-      let text = `${log.reps}회 × ${log.sets}세트 (총 ${totalReps}회)`;
-      if (log.weightKg && log.weightKg > 0) {
-        text = `${log.weightKg}kg · ` + text;
+      const reps = Math.max(0, Math.floor(Number(log.reps) || 0));
+      const sets = Math.max(0, Math.floor(Number(log.sets) || 0));
+      const totalReps = reps * sets;
+      let text = `${reps}회 × ${sets}세트 (총 ${totalReps}회)`;
+      const weight = Number(log.weightKg);
+      if (Number.isFinite(weight) && weight > 0) {
+        text = `${Math.round(weight * 100) / 100}kg · ` + text;
       }
       return text;
     }
@@ -380,6 +433,8 @@ window.WorkoutModels = (function () {
     BALANCE_MIN_COUNT,
     BALANCE_MAX_COUNT,
     DEFAULT_EXERCISES,
+    sanitizeIdentifier,
+    isValidDateKey,
     getCategoryMeta,
     resolveCategoryKey,
     formatDateKey,

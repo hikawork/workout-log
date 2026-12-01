@@ -163,6 +163,113 @@ window.WorkoutRepository = (function () {
     scheduleAutoFileSave();
   }
 
+  const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024; // 10MB 상한
+  const MAX_IMPORT_ITEMS = 20000;
+  const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+  function sanitizeHexColor(val, fallback = '#0ea5e9') {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim())
+      ? val.trim()
+      : fallback;
+  }
+
+  function sanitizeIconValue(val) {
+    const str = String(val || 'custom_flame')
+      .replace(/[<>"'&]/g, '')
+      .trim()
+      .slice(0, 32);
+    return str || 'custom_flame';
+  }
+
+  function sanitizeIdList(arr, maxItems = 500) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < arr.length && out.length < maxItems; i++) {
+      if (typeof arr[i] !== 'string') continue;
+      const safeId = window.WorkoutModels.sanitizeIdentifier(arr[i], '');
+      if (safeId && !FORBIDDEN_PROTO_KEYS.has(safeId) && !seen.has(safeId)) {
+        seen.add(safeId);
+        out.push(safeId);
+      }
+    }
+    return out;
+  }
+
+  function sanitizeCustomExercise(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const { RECORD_TYPES, getCategoryMeta, resolveCategoryKey, sanitizeIdentifier } =
+      window.WorkoutModels;
+    const recordType =
+      raw.recordType === RECORD_TYPES.TIME ? RECORD_TYPES.TIME : RECORD_TYPES.SETS;
+    const id = sanitizeIdentifier(raw.id, `custom_${Date.now()}`);
+    if (FORBIDDEN_PROTO_KEYS.has(id)) return null;
+    const name = String(raw.name || '').trim().slice(0, 40);
+    if (!name) return null;
+    const categoryKey = resolveCategoryKey(
+      { categoryKey: raw.categoryKey, category: raw.category, name, recordType },
+      []
+    );
+    const catMeta = getCategoryMeta(categoryKey);
+
+    return {
+      id,
+      name,
+      icon: sanitizeIconValue(raw.icon),
+      categoryKey,
+      category: catMeta.label,
+      recordType,
+      hasDistance:
+        typeof raw.hasDistance === 'boolean'
+          ? raw.hasDistance
+          : recordType === RECORD_TYPES.TIME,
+      hasWeight:
+        typeof raw.hasWeight === 'boolean' ? raw.hasWeight : recordType === RECORD_TYPES.SETS,
+      defaultMinutes: Math.max(1, Math.min(600, Math.floor(Number(raw.defaultMinutes) || 30))),
+      defaultReps: Math.max(1, Math.min(500, Math.floor(Number(raw.defaultReps) || 12))),
+      defaultSets: Math.max(1, Math.min(50, Math.floor(Number(raw.defaultSets) || 3))),
+      color: sanitizeHexColor(raw.color, catMeta.color || '#0ea5e9'),
+      isCustom: true,
+    };
+  }
+
+  function sanitizeExerciseOverrides(raw) {
+    const clean = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+    const { RECORD_TYPES, getCategoryMeta, resolveCategoryKey, sanitizeIdentifier } =
+      window.WorkoutModels;
+
+    Object.keys(raw).forEach((rawKey) => {
+      if (FORBIDDEN_PROTO_KEYS.has(rawKey)) return;
+      const safeKey = sanitizeIdentifier(rawKey, '');
+      if (!safeKey || FORBIDDEN_PROTO_KEYS.has(safeKey)) return;
+      const entry = raw[rawKey];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+
+      const recordType =
+        entry.recordType === RECORD_TYPES.TIME ? RECORD_TYPES.TIME : RECORD_TYPES.SETS;
+      const name = String(entry.name || '').trim().slice(0, 40);
+      const categoryKey = resolveCategoryKey(
+        { categoryKey: entry.categoryKey, category: entry.category, name, recordType },
+        []
+      );
+      clean[safeKey] = {
+        name,
+        icon: sanitizeIconValue(entry.icon),
+        categoryKey,
+        category: getCategoryMeta(categoryKey).label,
+        recordType,
+        hasDistance:
+          typeof entry.hasDistance === 'boolean'
+            ? entry.hasDistance
+            : recordType === RECORD_TYPES.TIME,
+        hasWeight:
+          typeof entry.hasWeight === 'boolean' ? entry.hasWeight : recordType === RECORD_TYPES.SETS,
+      };
+    });
+    return clean;
+  }
+
   /**
    * 기본 운동 종목에 대한 사용자 수정(이름/아이콘/기록타입) 오버라이드 조회
    */
@@ -171,7 +278,7 @@ window.WorkoutRepository = (function () {
       const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_OVERRIDES);
       if (!raw) return {};
       const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      return sanitizeExerciseOverrides(parsed);
     } catch (e) {
       return {};
     }
@@ -420,35 +527,55 @@ window.WorkoutRepository = (function () {
   }
 
   /**
-   * 백업 JSON 데이터 복원
+   * 백업 JSON 데이터 복원 (스키마 검증 및 XSS/프로토타입 오염 정제 포함)
    */
   function importBackupData(data) {
-    if (!data || !Array.isArray(data.logs)) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.logs)) {
       throw new Error('올바른 백업 파일 형식이 아닙니다.');
     }
+
+    const sanitizedLogs = [];
+    for (let i = 0; i < data.logs.length && sanitizedLogs.length < MAX_IMPORT_ITEMS; i++) {
+      const item = data.logs[i];
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      sanitizedLogs.push(window.WorkoutModels.createWorkoutLog(item));
+    }
+
     if (Array.isArray(data.customExercises)) {
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(data.customExercises));
+      const sanitizedCustomEx = [];
+      for (
+        let i = 0;
+        i < data.customExercises.length && sanitizedCustomEx.length < 200;
+        i++
+      ) {
+        const cleaned = sanitizeCustomExercise(data.customExercises[i]);
+        if (cleaned) sanitizedCustomEx.push(cleaned);
+      }
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(sanitizedCustomEx));
     }
     if (Array.isArray(data.deletedDefaultIds)) {
       localStorage.setItem(
         STORAGE_KEYS.DELETED_DEFAULT_EXERCISES,
-        JSON.stringify(data.deletedDefaultIds)
+        JSON.stringify(sanitizeIdList(data.deletedDefaultIds, 200))
       );
     }
     if (Array.isArray(data.exerciseOrder)) {
-      localStorage.setItem(STORAGE_KEYS.EXERCISE_ORDER, JSON.stringify(data.exerciseOrder));
+      localStorage.setItem(
+        STORAGE_KEYS.EXERCISE_ORDER,
+        JSON.stringify(sanitizeIdList(data.exerciseOrder, 300))
+      );
     }
     if (data.exerciseOverrides && typeof data.exerciseOverrides === 'object') {
       localStorage.setItem(
         STORAGE_KEYS.EXERCISE_OVERRIDES,
-        JSON.stringify(data.exerciseOverrides)
+        JSON.stringify(sanitizeExerciseOverrides(data.exerciseOverrides))
       );
     }
     if (Array.isArray(data.balanceCategories)) {
       saveBalanceCategoryKeys(data.balanceCategories);
     }
-    saveAllLogs(data.logs);
-    return data.logs.length;
+    saveAllLogs(sanitizedLogs);
+    return sanitizedLogs.length;
   }
 
   /**
@@ -813,6 +940,10 @@ window.WorkoutRepository = (function () {
             resolve(null);
             return;
           }
+          if (file.size > MAX_BACKUP_FILE_BYTES) {
+            reject(new Error('파일 크기가 10MB를 초과하여 불러올 수 없습니다.'));
+            return;
+          }
           const reader = new FileReader();
           reader.onload = (ev) => {
             try {
@@ -822,7 +953,7 @@ window.WorkoutRepository = (function () {
               notifySyncListeners();
               resolve({ fileName: file.name || 'workout-data.json', count });
             } catch (err) {
-              reject(new Error('파일 형식이 올바르지 않습니다.'));
+              reject(new Error(err && err.message ? err.message : '파일 형식이 올바르지 않습니다.'));
             }
           };
           reader.onerror = () => reject(new Error('파일을 읽는 중 오류가 발생했습니다.'));
@@ -845,18 +976,21 @@ window.WorkoutRepository = (function () {
 
     const perm = await handle.requestPermission({ mode: 'readwrite' });
     const file = await handle.getFile();
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      throw new Error('파일 크기가 10MB를 초과하여 불러올 수 없습니다.');
+    }
     const text = await file.text();
     const parsed = JSON.parse(text);
 
     activeFileHandle = handle;
     syncStatus = perm === 'granted' ? 'connected' : 'needs_permission';
     await saveHandleToIDB(handle);
-    importBackupData(parsed);
+    const importedCount = importBackupData(parsed);
     if (syncStatus === 'connected') {
       await writeCurrentDataToFile();
     }
     notifySyncListeners();
-    return { fileName: handle.name, count: Array.isArray(parsed.logs) ? parsed.logs.length : 0 };
+    return { fileName: handle.name, count: importedCount };
   }
 
   /**

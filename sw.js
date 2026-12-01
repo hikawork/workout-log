@@ -1,4 +1,4 @@
-const CACHE_NAME = 'workout-log-v20261201-1';
+const CACHE_NAME = 'workout-log-v20261201-2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './css/styles.css',
+  './js/theme-init.js',
   './js/icons.js',
   './js/models.js',
   './js/repository.js',
@@ -48,7 +49,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && res.status === 200 && res.type === 'basic') {
           const cloned = res.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(req, cloned).catch(() => {});

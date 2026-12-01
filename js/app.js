@@ -598,29 +598,30 @@
           !state.isManagingExercises && isRecorded
             ? `<span class="recorded-dot-badge">${recordedCount > 1 ? `DONE ×${recordedCount}` : 'DONE'}</span>`
             : '';
+        const safeExId = escapeHtml(ex.id);
         const editBtn = state.isManagingExercises
-          ? `<button type="button" class="edit-custom-ex-btn" data-edit-ex="${ex.id}" title="${escapeHtml(ex.name)} 종목 수정">✎</button>`
+          ? `<button type="button" class="edit-custom-ex-btn" data-edit-ex="${safeExId}" title="${escapeHtml(ex.name)} 종목 수정">✎</button>`
           : '';
         const deleteBtn = state.isManagingExercises
-          ? `<button type="button" class="delete-custom-ex-btn" data-delete-ex="${ex.id}" title="${escapeHtml(ex.name)} 종목 삭제">✕</button>`
+          ? `<button type="button" class="delete-custom-ex-btn" data-delete-ex="${safeExId}" title="${escapeHtml(ex.name)} 종목 삭제">✕</button>`
           : '';
         const bottomTagOrOrderHtml = state.isManagingExercises
           ? `
             <div class="ex-manage-order-row">
-              <button type="button" class="ex-order-btn" data-move-ex="${ex.id}" data-move-dir="-1" title="앞으로 이동" ${
+              <button type="button" class="ex-order-btn" data-move-ex="${safeExId}" data-move-dir="-1" title="앞으로 이동" ${
               idx === 0 ? 'disabled' : ''
             }>◀</button>
               <span class="drag-handle ex-drag-handle" title="끌어서 순서 변경">⋮⋮</span>
-              <button type="button" class="ex-order-btn" data-move-ex="${ex.id}" data-move-dir="1" title="뒤로 이동" ${
+              <button type="button" class="ex-order-btn" data-move-ex="${safeExId}" data-move-dir="1" title="뒤로 이동" ${
               idx === exercises.length - 1 ? 'disabled' : ''
             }>▶</button>
             </div>
           `
-          : `<span class="ex-type-tag">${typeLabel}</span>`;
+          : `<span class="ex-type-tag">${escapeHtml(typeLabel)}</span>`;
         return `
           <div class="exercise-chip ${isSelected ? 'selected' : ''} ${
           isRecorded ? 'recorded' : ''
-        }" draggable="true" data-ex-id="${ex.id}" title="${
+        }" draggable="true" data-ex-id="${safeExId}" title="${
           state.isManagingExercises ? '클릭하여 종목 수정 / ◀▶ 또는 끌어서 순서 변경' : '끌어서 순서 변경'
         }">
             ${recordedBadge}
@@ -816,7 +817,7 @@
         <div class="last-log-recall-row">
           <button type="button" class="last-log-recall-btn" id="apply-last-log-btn" title="이 종목의 가장 최근 기록 수치를 입력 칸에 채웁니다">
             <span>↺ 직전 기록 채우기</span>
-            <span class="last-log-recall-meta">${Models.formatLogSummary(lastLog)}</span>
+            <span class="last-log-recall-meta">${escapeHtml(Models.formatLogSummary(lastLog))}</span>
           </button>
         </div>
       `
@@ -930,8 +931,9 @@
     listEl.innerHTML = logs
       .map((log) => {
         const isEditing = state.editingLogId === log.id;
+        const safeLogId = escapeHtml(log.id);
         return `
-          <div class="log-item ${isEditing ? 'editing' : ''}" draggable="true" data-row-edit-id="${log.id}">
+          <div class="log-item ${isEditing ? 'editing' : ''}" draggable="true" data-row-edit-id="${safeLogId}">
             <div class="log-left">
               <span class="drag-handle" title="끌어서 순서 변경">⋮⋮</span>
               ${Icons.renderExerciseBadge(log.exerciseId, log.exerciseIcon, 'md')}
@@ -944,13 +946,13 @@
                       : ''
                   }
                 </div>
-                <div class="log-metric">${Models.formatLogSummary(log)}</div>
+                <div class="log-metric">${escapeHtml(Models.formatLogSummary(log))}</div>
                 ${log.note ? `<div class="log-note">${escapeHtml(log.note)}</div>` : ''}
               </div>
             </div>
             <div class="log-actions">
-              <button type="button" class="icon-btn" data-edit-id="${log.id}" title="이 기록 수정">수정</button>
-              <button type="button" class="icon-btn delete" data-delete-id="${log.id}" title="삭제">삭제</button>
+              <button type="button" class="icon-btn" data-edit-id="${safeLogId}" title="이 기록 수정">수정</button>
+              <button type="button" class="icon-btn delete" data-delete-id="${safeLogId}" title="삭제">삭제</button>
             </div>
           </div>
         `;
@@ -1029,25 +1031,26 @@
         `;
       } else {
         detailListEl.innerHTML = selectedLogs
-          .map(
-            (log) => `
-          <div class="log-item" draggable="true" data-cal-edit-id="${log.id}">
+          .map((log) => {
+            const safeLogId = escapeHtml(log.id);
+            return `
+          <div class="log-item" draggable="true" data-cal-edit-id="${safeLogId}">
             <div class="log-left">
               <span class="drag-handle" title="끌어서 순서 변경">⋮⋮</span>
               ${Icons.renderExerciseBadge(log.exerciseId, log.exerciseIcon, 'md')}
               <div class="log-info">
                 <div class="log-ex-name">${escapeHtml(log.exerciseName)}</div>
-                <div class="log-metric">${Models.formatLogSummary(log)}</div>
+                <div class="log-metric">${escapeHtml(Models.formatLogSummary(log))}</div>
                 ${log.note ? `<div class="log-note">${escapeHtml(log.note)}</div>` : ''}
               </div>
             </div>
             <div class="log-actions">
-              <button type="button" class="icon-btn" data-cal-edit-id="${log.id}">수정</button>
-              <button type="button" class="icon-btn delete" data-cal-delete-id="${log.id}">삭제</button>
+              <button type="button" class="icon-btn" data-cal-edit-id="${safeLogId}">수정</button>
+              <button type="button" class="icon-btn delete" data-cal-delete-id="${safeLogId}">삭제</button>
             </div>
           </div>
-        `
-          )
+        `;
+          })
           .join('');
       }
     }
@@ -1362,7 +1365,7 @@
                   </span>
                   <span class="stat-ex-count">${item.count}회 (${item.percentage}%)</span>
                 </div>
-                <div class="stat-ex-detail">${detailText}</div>
+                <div class="stat-ex-detail">${escapeHtml(detailText)}</div>
                 <div class="stat-bar-track">
                   <div class="stat-bar-fill" style="width: ${item.barWidth}%"></div>
                 </div>
@@ -2099,7 +2102,12 @@
 
     document.getElementById('import-json-input')?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        alert('백업 파일 크기가 10MB를 초과하여 불러올 수 없습니다.');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
@@ -2265,7 +2273,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   document.addEventListener('DOMContentLoaded', init);
