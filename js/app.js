@@ -1403,6 +1403,22 @@
   }
 
   /**
+   * 운동 종목 선택 시 '신규 기록' 입력 영역이 상단 헤더 바로 아래에 오도록 스크롤 이동
+   */
+  function scrollToInputSection() {
+    const inputEl = document.getElementById('dynamic-input-section');
+    if (!inputEl) return;
+    const headerEl = document.querySelector('.app-header');
+    const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
+    const targetTop =
+      window.scrollY + inputEl.getBoundingClientRect().top - headerHeight - 10;
+    window.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: 'smooth',
+    });
+  }
+
+  /**
    * 선택된 입력 폼의 값과 요약 텍스트만 제자리에서 갱신 (모바일 스크롤 튐 방지)
    */
   function updateInputFormValuesInPlace() {
@@ -1871,6 +1887,9 @@
         renderExerciseGrid();
         renderInputForm();
         renderDailyLogs();
+        requestAnimationFrame(() => {
+          scrollToInputSection();
+        });
       }
     });
 
