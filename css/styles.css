@@ -689,6 +689,12 @@ body {
   gap: 7px;
 }
 
+.backup-extra-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* 벤토 카드 */
 .card {
   background: var(--bg-card);

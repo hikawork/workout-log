@@ -9,8 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
-  const APP_VERSION = 'v1.6.1';
-  const APP_BUILD_DATE = '2026.12.18 08:04';
+  const APP_VERSION = 'v1.6.2';
+  const APP_BUILD_DATE = '2026.12.18 08:08';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
@@ -658,20 +658,40 @@
 
     const backupSyncBox = document.getElementById('backup-sync-controls');
     if (backupSyncBox) {
-      if (info.status === 'connected') {
+      if (!info.supported) {
+        // 모바일/일반 브라우저: 실제 파일 핸들 연결 대신 단일화된 JSON 백업 저장·불러오기 제공
+        backupSyncBox.innerHTML = `
+          <div class="backup-sync-status">
+            <span class="sync-status-pill disconnected">
+              <span class="sync-dot"></span>
+              <span>기기 내 브라우저 저장 중</span>
+            </span>
+            <span class="sync-saved-time">JSON 파일로 내보내거나 불러와 백업할 수 있어요</span>
+          </div>
+          <div class="sync-btn-group">
+            <button type="button" class="sync-action-btn primary" data-sync-act="save-backup-as">💾 백업 파일 저장 (JSON)</button>
+            <button type="button" class="sync-action-btn" data-sync-act="manual-import">📂 백업 파일 불러오기</button>
+            ${
+              info.status === 'connected'
+                ? `<button type="button" class="sync-action-btn" data-sync-act="disconnect">🔌 자동 다운로드 해제</button>`
+                : ''
+            }
+          </div>
+        `;
+      } else if (info.status === 'connected') {
         backupSyncBox.innerHTML = `
           <div class="backup-sync-status">
             <span class="sync-status-pill connected">
               <span class="sync-dot"></span>
-              <span>로컬 파일 사용 중</span>
+              <span>로컬 파일 자동저장 중</span>
             </span>
             <span class="sync-file-pill">📄 ${escapeHtml(info.fileName)}</span>
             <span class="sync-saved-time">${savedText}</span>
           </div>
           <div class="sync-btn-group">
-            <button type="button" class="sync-action-btn" data-sync-act="open-existing" title="다른 저장 파일을 열어 자동저장 연결">📂 파일 변경</button>
-            <button type="button" class="sync-action-btn" data-sync-act="connect-new" title="새 로컬 파일을 만들어 자동저장 연결">+ 새 파일 연결</button>
-            <button type="button" class="sync-action-btn" data-sync-act="disconnect" title="자동저장 연결 해제">자동저장 해제</button>
+            <button type="button" class="sync-action-btn" data-sync-act="open-existing" title="다른 JSON 백업 파일을 불러오고 해당 파일로 자동저장을 변경합니다">📂 다른 백업 파일 열기(연결 변경)</button>
+            <button type="button" class="sync-action-btn" data-sync-act="save-backup-as" title="현재 연결을 유지한 채 별도 이름의 JSON 백업 사본을 저장합니다">💾 사본 백업 저장</button>
+            <button type="button" class="sync-action-btn" data-sync-act="disconnect" title="로컬 파일 자동저장 연결 해제">🔌 자동저장 해제</button>
           </div>
         `;
       } else if (info.status === 'needs_permission') {
@@ -685,9 +705,9 @@
           </div>
           <div class="sync-btn-group">
             <button type="button" class="sync-action-btn primary" data-sync-act="reconnect">🔗 1클릭 재연결</button>
-            <button type="button" class="sync-action-btn" data-sync-act="open-existing">📂 다른 파일 열기</button>
-            <button type="button" class="sync-action-btn" data-sync-act="connect-new">+ 새 파일 연결</button>
-            <button type="button" class="sync-action-btn" data-sync-act="disconnect">해제</button>
+            <button type="button" class="sync-action-btn" data-sync-act="open-existing">📂 다른 백업 파일 열기</button>
+            <button type="button" class="sync-action-btn" data-sync-act="save-backup-as">💾 사본 백업 저장</button>
+            <button type="button" class="sync-action-btn" data-sync-act="disconnect">🔌 자동저장 해제</button>
           </div>
         `;
       } else {
@@ -697,11 +717,12 @@
               <span class="sync-dot"></span>
               <span>로컬 파일 자동저장 미연결</span>
             </span>
-            <span class="sync-saved-time">PC/기기의 JSON 파일과 연결하면 자동 저장됩니다</span>
+            <span class="sync-saved-time">PC의 JSON 파일에 실시간 자동저장하거나 수동 백업할 수 있어요</span>
           </div>
           <div class="sync-btn-group">
-            <button type="button" class="sync-action-btn primary" data-sync-act="connect-new">+ 새 파일 연결</button>
-            <button type="button" class="sync-action-btn" data-sync-act="open-existing">📂 기존 파일 열기</button>
+            <button type="button" class="sync-action-btn primary" data-sync-act="connect-new">✨ 새 파일 자동저장 연결</button>
+            <button type="button" class="sync-action-btn" data-sync-act="open-existing" title="기존 JSON 백업 파일을 불러오고 자동저장을 연결합니다">📂 백업 파일 불러오기(자동연결)</button>
+            <button type="button" class="sync-action-btn" data-sync-act="save-backup-as" title="연결 없이 JSON 백업 파일만 저장합니다">💾 백업 파일만 저장</button>
           </div>
         `;
       }
@@ -2397,19 +2418,6 @@
         applyDefaultFormForExercise(state.selectedExerciseId, false);
         showToast('모든 기록이 초기화되었습니다.');
         renderAll();
-      }
-    });
-
-    document.getElementById('export-json-btn')?.addEventListener('click', async () => {
-      try {
-        const savedName = await Repo.saveBackupCopyAs();
-        if (savedName) {
-          showToast(`'${savedName}' 이름으로 백업 파일이 저장되었습니다!`);
-        }
-      } catch (err) {
-        if (err && err.name !== 'AbortError') {
-          alert('백업 파일 저장 중 오류가 발생했습니다.');
-        }
       }
     });
 
