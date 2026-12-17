@@ -9,8 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
-  const APP_VERSION = 'v1.6.0';
-  const APP_BUILD_DATE = '2026.12.18 08:00';
+  const APP_VERSION = 'v1.6.1';
+  const APP_BUILD_DATE = '2026.12.18 08:04';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
@@ -1876,6 +1876,15 @@
           renderAll();
         }
       } else if (act === 'disconnect') {
+        const info = Repo.getFileSyncStatus();
+        const fileLabel = info && info.fileName ? `'${info.fileName}' ` : '';
+        if (
+          !confirm(
+            `${fileLabel}로컬 파일 자동저장 연결을 정말 해제하시겠습니까?\n(해제 후에는 브라우저에만 저장되며, 기존 파일은 삭제되지 않습니다.)`
+          )
+        ) {
+          return;
+        }
         await Repo.disconnectSyncFile();
         showToast('파일 자동저장 연결이 해제되었습니다.');
         renderFileSyncBar();
