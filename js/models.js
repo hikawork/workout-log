@@ -124,6 +124,7 @@ window.WorkoutModels = (function () {
   const DEFAULT_BALANCE_CATEGORIES = ['cardio', 'strength', 'core', 'flexibility', 'sports'];
   const BALANCE_MIN_COUNT = 3;
   const BALANCE_MAX_COUNT = 8;
+  const PRESET_MAX_PER_EXERCISE = 20;
 
   /**
    * 기본 제공 운동 종목 목록
@@ -426,12 +427,36 @@ window.WorkoutModels = (function () {
     }
   }
 
+  /**
+   * 자주 쓰는 기록 프리셋용 간결한 요약 문자열 생성
+   */
+  function formatPresetSummary(preset) {
+    if (!preset || typeof preset !== 'object') return '';
+    if (preset.recordType === RECORD_TYPES.TIME) {
+      let text = formatDuration(preset.minutes, preset.seconds);
+      const dist = Number(preset.distanceKm);
+      if (Number.isFinite(dist) && dist > 0) {
+        text += ` · ${Math.round(dist * 100) / 100}km`;
+      }
+      return text;
+    }
+    const reps = Math.max(0, Math.floor(Number(preset.reps) || 0));
+    const sets = Math.max(0, Math.floor(Number(preset.sets) || 0));
+    let text = `${reps}회 × ${sets}세트`;
+    const weight = Number(preset.weightKg);
+    if (Number.isFinite(weight) && weight > 0) {
+      text = `${Math.round(weight * 100) / 100}kg · ${text}`;
+    }
+    return text;
+  }
+
   return {
     RECORD_TYPES,
     EXERCISE_CATEGORIES,
     DEFAULT_BALANCE_CATEGORIES,
     BALANCE_MIN_COUNT,
     BALANCE_MAX_COUNT,
+    PRESET_MAX_PER_EXERCISE,
     DEFAULT_EXERCISES,
     sanitizeIdentifier,
     isValidDateKey,
@@ -442,5 +467,6 @@ window.WorkoutModels = (function () {
     formatDuration,
     createWorkoutLog,
     formatLogSummary,
+    formatPresetSummary,
   };
 })();

@@ -16,7 +16,7 @@
     />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link rel="manifest" href="./manifest.json" />
-    <link rel="stylesheet" href="./css/styles.css?v=20261218_4" />
+    <link rel="stylesheet" href="./css/styles.css?v=20261218_5" />
   </head>
   <body>
     <div class="app-shell">
@@ -333,14 +333,33 @@
       </div>
     </div>
 
+    <!-- 자주 쓰는 기록(프리셋) 추가/수정 모달 -->
+    <div id="preset-modal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="card-header" style="margin-bottom: 0">
+          <div id="preset-modal-title" class="card-title">자주 쓰는 기록 저장</div>
+          <span id="preset-modal-ex-badge" class="section-step-pill"></span>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="preset-label-input">프리셋 이름 (선택 · 비우면 수치로 자동 표시)</label>
+          <input type="text" id="preset-label-input" class="text-input" maxlength="30" placeholder="예: 워밍업, 본세트, 고중량" />
+        </div>
+        <div id="preset-modal-fields"></div>
+        <div class="submit-btn-row">
+          <button type="button" id="close-preset-modal" class="secondary-btn">취소</button>
+          <button type="button" id="save-preset-btn" class="primary-btn">저장하기</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 토스트 메시지 -->
     <div id="toast-msg" class="toast"></div>
 
     <!-- 모듈 스크립트 로드 -->
-    <script src="./js/icons.js?v=20261218_4"></script>
-    <script src="./js/models.js?v=20261218_4"></script>
-    <script src="./js/repository.js?v=20261218_4"></script>
-    <script src="./js/stats.js?v=20261218_4"></script>
-    <script src="./js/app.js?v=20261218_4"></script>
+    <script src="./js/icons.js?v=20261218_5"></script>
+    <script src="./js/models.js?v=20261218_5"></script>
+    <script src="./js/repository.js?v=20261218_5"></script>
+    <script src="./js/stats.js?v=20261218_5"></script>
+    <script src="./js/app.js?v=20261218_5"></script>
   </body>
 </html>

@@ -94,6 +94,7 @@
     draftBalanceKeys: [],
     isManagingExercises: false,
     editingExerciseId: null,
+    editingPresetId: null,
   };
 
   /**
@@ -288,6 +289,171 @@
     const distOpt = document.getElementById('custom-ex-distance-opt');
     if (weightOpt) weightOpt.style.display = isTime ? 'none' : 'flex';
     if (distOpt) distOpt.style.display = isTime ? 'flex' : 'none';
+  }
+
+  /**
+   * 종목별 '자주 쓰는 기록(프리셋)' 섹션 HTML 생성 (신규 기록 모드 전용)
+   */
+  function renderSavedPresetsHtml(ex) {
+    if (!ex) return '';
+    const presets = Repo.getPresetsForExercise(ex.id);
+    const maxCount = Models.PRESET_MAX_PER_EXERCISE || 20;
+
+    const chipsHtml =
+      presets.length === 0
+        ? `<div class="saved-presets-empty">자주 쓰는 수치(시간·횟수·무게)를 최대 ${maxCount}개까지 저장해 1탭으로 채울 수 있어요</div>`
+        : presets
+            .map((p) => {
+              const safeId = escapeHtml(p.id);
+              const summaryText = Models.formatPresetSummary(p);
+              const hasCustomLabel = Boolean(p.label && p.label.trim());
+              const displayTitle = hasCustomLabel ? p.label.trim() : summaryText;
+              return `
+                <div class="saved-preset-chip">
+                  <button type="button" class="saved-preset-apply-btn" data-apply-preset-id="${safeId}" title="클릭하여 입력 칸에 채우기">
+                    <span class="saved-preset-name">${escapeHtml(displayTitle)}</span>
+                    ${
+                      hasCustomLabel
+                        ? `<span class="saved-preset-sub">${escapeHtml(summaryText)}</span>`
+                        : ''
+                    }
+                  </button>
+                  <button type="button" class="saved-preset-icon-btn" data-edit-preset-id="${safeId}" title="프리셋 수정">✎</button>
+                  <button type="button" class="saved-preset-icon-btn del" data-delete-preset-id="${safeId}" title="프리셋 삭제">✕</button>
+                </div>
+              `;
+            })
+            .join('');
+
+    return `
+      <div class="saved-presets-header">
+        <span class="saved-presets-title">⭐ 자주 쓰는 기록 <span class="saved-presets-count">${presets.length}/${maxCount}</span></span>
+        <button type="button" class="preset-save-current-btn" id="open-save-preset-btn">+ 현재 수치 저장</button>
+      </div>
+      <div class="saved-presets-chips">
+        ${chipsHtml}
+      </div>
+    `;
+  }
+
+  /**
+   * 자주 쓰는 기록 섹션만 제자리 갱신 (입력 중인 값 및 스크롤 유지)
+   */
+  function renderSavedPresetsSection() {
+    const sectionEl = document.getElementById('saved-presets-section');
+    if (!sectionEl) return;
+    const exercises = Repo.getAllExercises();
+    const ex = exercises.find((e) => e.id === state.selectedExerciseId) || exercises[0];
+    if (!ex) return;
+    sectionEl.innerHTML = renderSavedPresetsHtml(ex);
+  }
+
+  /**
+   * 자주 쓰는 기록(프리셋) 추가/수정 모달 열기
+   */
+  function openPresetModal(targetPreset = null) {
+    const exercises = Repo.getAllExercises();
+    const ex = exercises.find((e) => e.id === state.selectedExerciseId) || exercises[0];
+    if (!ex) return;
+
+    const modal = document.getElementById('preset-modal');
+    const titleEl = document.getElementById('preset-modal-title');
+    const exBadgeEl = document.getElementById('preset-modal-ex-badge');
+    const labelEl = document.getElementById('preset-label-input');
+    const fieldsEl = document.getElementById('preset-modal-fields');
+    const saveBtn = document.getElementById('save-preset-btn');
+
+    const isTimeMode = ex.recordType === Models.RECORD_TYPES.TIME;
+    if (targetPreset) {
+      state.editingPresetId = targetPreset.id;
+      if (titleEl) titleEl.textContent = '자주 쓰는 기록 수정';
+      if (saveBtn) saveBtn.textContent = '수정 저장';
+      if (labelEl) labelEl.value = targetPreset.label || '';
+    } else {
+      state.editingPresetId = null;
+      if (titleEl) titleEl.textContent = '자주 쓰는 기록 저장';
+      if (saveBtn) saveBtn.textContent = '저장하기';
+      if (labelEl) labelEl.value = '';
+    }
+    if (exBadgeEl) exBadgeEl.textContent = ex.name;
+
+    if (fieldsEl) {
+      if (isTimeMode) {
+        const minVal = targetPreset ? targetPreset.minutes ?? '' : state.form.minutes;
+        const secVal = targetPreset ? targetPreset.seconds ?? '' : state.form.seconds;
+        const distVal = targetPreset ? targetPreset.distanceKm ?? '' : state.form.distanceKm;
+        const showDist = ex.hasDistance || (targetPreset && targetPreset.distanceKm > 0);
+        fieldsEl.innerHTML = `
+          <div class="dual-grid">
+            <div class="field-group">
+              <label class="field-label" for="preset-minutes-input">분</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="numeric" pattern="[0-9]*" id="preset-minutes-input" class="number-input" min="0" max="600" placeholder="0" value="${escapeHtml(minVal)}" />
+                <span class="unit-suffix">분</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="preset-seconds-input">초</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="numeric" pattern="[0-9]*" id="preset-seconds-input" class="number-input" min="0" max="59" placeholder="0" value="${escapeHtml(secVal)}" />
+                <span class="unit-suffix">초</span>
+              </div>
+            </div>
+          </div>
+          ${
+            showDist
+              ? `
+            <div class="field-group" style="margin-top: 10px">
+              <label class="field-label" for="preset-distance-input">이동 거리 (선택)</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="decimal" id="preset-distance-input" class="number-input" step="0.1" min="0" placeholder="0.0" value="${escapeHtml(distVal)}" />
+                <span class="unit-suffix">KM</span>
+              </div>
+            </div>
+          `
+              : ''
+          }
+        `;
+      } else {
+        const repsVal = targetPreset ? targetPreset.reps ?? '' : state.form.reps;
+        const setsVal = targetPreset ? targetPreset.sets ?? '' : state.form.sets;
+        const weightVal = targetPreset ? targetPreset.weightKg ?? '' : state.form.weightKg;
+        const showWeight = ex.hasWeight || (targetPreset && targetPreset.weightKg > 0);
+        fieldsEl.innerHTML = `
+          <div class="dual-grid">
+            <div class="field-group">
+              <label class="field-label" for="preset-reps-input">1세트당 횟수</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="numeric" pattern="[0-9]*" id="preset-reps-input" class="number-input" min="1" max="500" placeholder="0" value="${escapeHtml(repsVal)}" />
+                <span class="unit-suffix">회</span>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="preset-sets-input">세트 수</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="numeric" pattern="[0-9]*" id="preset-sets-input" class="number-input" min="1" max="50" placeholder="0" value="${escapeHtml(setsVal)}" />
+                <span class="unit-suffix">SET</span>
+              </div>
+            </div>
+          </div>
+          ${
+            showWeight
+              ? `
+            <div class="field-group" style="margin-top: 10px">
+              <label class="field-label" for="preset-weight-input">중량 (선택)</label>
+              <div class="number-input-wrap">
+                <input type="number" inputmode="decimal" id="preset-weight-input" class="number-input" step="0.5" min="0" placeholder="0" value="${escapeHtml(weightVal)}" />
+                <span class="unit-suffix">KG</span>
+              </div>
+            </div>
+          `
+              : ''
+          }
+        `;
+      }
+    }
+
+    modal?.classList.add('open');
   }
 
   /**
@@ -836,6 +1002,10 @@
       `
       : '';
 
+    const savedPresetsHtml = !isEditing
+      ? `<div id="saved-presets-section" class="saved-presets-section">${renderSavedPresetsHtml(ex)}</div>`
+      : '';
+
     container.innerHTML = `
       <div class="selected-exercise-banner ${isEditing ? 'editing-mode' : ''}">
         <div class="selected-ex-title">
@@ -850,6 +1020,8 @@
       </div>
 
       ${lastLogRecallHtml}
+
+      ${savedPresetsHtml}
 
       ${fieldsHtml}
 
@@ -1972,6 +2144,65 @@
         return;
       }
 
+      if (e.target.closest('#open-save-preset-btn')) {
+        syncFormFromDOM();
+        openPresetModal(null);
+        return;
+      }
+
+      const applyPresetBtn = e.target.closest('[data-apply-preset-id]');
+      if (applyPresetBtn) {
+        const presetId = applyPresetBtn.dataset.applyPresetId;
+        const preset = Repo.getPresetsForExercise(state.selectedExerciseId).find(
+          (p) => p.id === presetId
+        );
+        if (preset) {
+          if (preset.recordType === Models.RECORD_TYPES.TIME) {
+            state.form.minutes =
+              preset.minutes !== undefined && preset.minutes !== null ? Number(preset.minutes) : 0;
+            state.form.seconds = Number(preset.seconds) || 0;
+            state.form.distanceKm = preset.distanceKm ?? '';
+          } else {
+            state.form.reps = preset.reps || '';
+            state.form.sets = preset.sets || '';
+            state.form.weightKg = preset.weightKg ?? '';
+          }
+          updateInputFormValuesInPlace();
+          const titleLabel = preset.label ? `'${preset.label}'` : '자주 쓰는 기록';
+          showToast(`${titleLabel} 수치를 채웠습니다!`);
+        }
+        return;
+      }
+
+      const editPresetBtn = e.target.closest('[data-edit-preset-id]');
+      if (editPresetBtn) {
+        const presetId = editPresetBtn.dataset.editPresetId;
+        const preset = Repo.getPresetsForExercise(state.selectedExerciseId).find(
+          (p) => p.id === presetId
+        );
+        if (preset) {
+          openPresetModal(preset);
+        }
+        return;
+      }
+
+      const delPresetBtn = e.target.closest('[data-delete-preset-id]');
+      if (delPresetBtn) {
+        const presetId = delPresetBtn.dataset.deletePresetId;
+        const preset = Repo.getPresetsForExercise(state.selectedExerciseId).find(
+          (p) => p.id === presetId
+        );
+        if (!preset) return;
+        const name = preset.label || Models.formatPresetSummary(preset);
+        if (!confirm(`'${name}' 프리셋을 삭제하시겠습니까?`)) {
+          return;
+        }
+        Repo.deleteExercisePreset(presetId);
+        renderSavedPresetsSection();
+        showToast('자주 쓰는 기록이 삭제되었습니다.');
+        return;
+      }
+
       if (e.target.closest('#apply-last-log-btn')) {
         const lastLog = Repo.getAllLogs().find((l) => l.exerciseId === state.selectedExerciseId);
         if (lastLog) {
@@ -2288,9 +2519,94 @@
       }
     });
 
+    // 자주 쓰는 기록(프리셋) 모달
+    document.getElementById('close-preset-modal')?.addEventListener('click', () => {
+      state.editingPresetId = null;
+      document.getElementById('preset-modal')?.classList.remove('open');
+    });
+
+    document.getElementById('preset-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'preset-modal') {
+        state.editingPresetId = null;
+        e.currentTarget.classList.remove('open');
+      }
+    });
+
+    document.getElementById('save-preset-btn')?.addEventListener('click', () => {
+      const exercises = Repo.getAllExercises();
+      const ex = exercises.find((e) => e.id === state.selectedExerciseId) || exercises[0];
+      if (!ex) return;
+
+      const label = (document.getElementById('preset-label-input')?.value || '').trim();
+      const isTimeMode = ex.recordType === Models.RECORD_TYPES.TIME;
+
+      let payload;
+      if (isTimeMode) {
+        const minVal = Math.max(
+          0,
+          Math.floor(Number(document.getElementById('preset-minutes-input')?.value) || 0)
+        );
+        const secVal = Math.max(
+          0,
+          Math.floor(Number(document.getElementById('preset-seconds-input')?.value) || 0)
+        );
+        if (minVal <= 0 && secVal <= 0) {
+          alert('운동 시간(분 또는 초)을 1초 이상 입력해 주세요.');
+          return;
+        }
+        const distVal = document.getElementById('preset-distance-input')?.value;
+        payload = {
+          exerciseId: ex.id,
+          label,
+          recordType: Models.RECORD_TYPES.TIME,
+          minutes: minVal,
+          seconds: secVal,
+          distanceKm: distVal ? Number(distVal) : null,
+        };
+      } else {
+        const repsVal = Math.max(
+          0,
+          Math.floor(Number(document.getElementById('preset-reps-input')?.value) || 0)
+        );
+        const setsVal = Math.max(
+          0,
+          Math.floor(Number(document.getElementById('preset-sets-input')?.value) || 0)
+        );
+        if (repsVal <= 0 || setsVal <= 0) {
+          alert('1세트당 횟수와 세트 수를 1 이상 입력해 주세요.');
+          return;
+        }
+        const weightVal = document.getElementById('preset-weight-input')?.value;
+        payload = {
+          exerciseId: ex.id,
+          label,
+          recordType: Models.RECORD_TYPES.SETS,
+          reps: repsVal,
+          sets: setsVal,
+          weightKg: weightVal ? Number(weightVal) : null,
+        };
+      }
+
+      try {
+        if (state.editingPresetId) {
+          Repo.updateExercisePreset(state.editingPresetId, payload);
+          state.editingPresetId = null;
+          showToast('자주 쓰는 기록이 수정되었습니다!');
+        } else {
+          Repo.addExercisePreset(payload);
+          showToast('자주 쓰는 기록이 저장되었습니다!');
+        }
+        document.getElementById('preset-modal')?.classList.remove('open');
+        renderSavedPresetsSection();
+      } catch (err) {
+        alert(err && err.message ? err.message : '프리셋 저장 중 오류가 발생했습니다.');
+      }
+    });
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         state.editingExerciseId = null;
+        state.editingPresetId = null;
         document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
         document.getElementById('theme-picker-popover')?.classList.remove('open');
       }

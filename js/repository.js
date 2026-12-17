@@ -13,6 +13,7 @@ window.WorkoutRepository = (function () {
     EXERCISE_ORDER: 'workout_app_exercise_order_v1',
     EXERCISE_OVERRIDES: 'workout_app_exercise_overrides_v1',
     BALANCE_CATEGORIES: 'workout_app_balance_categories_v1',
+    EXERCISE_PRESETS: 'workout_app_presets_v1',
   };
 
   /**
@@ -511,6 +512,151 @@ window.WorkoutRepository = (function () {
   }
 
   /**
+   * 종목별 자주 쓰는 기록 프리셋 정제 헬퍼 (수치만 저장, 종목당 최대 20개)
+   */
+  function sanitizePresetEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const { RECORD_TYPES, sanitizeIdentifier } = window.WorkoutModels;
+    const exerciseId = sanitizeIdentifier(raw.exerciseId, '');
+    if (!exerciseId || FORBIDDEN_PROTO_KEYS.has(exerciseId)) return null;
+
+    const id = sanitizeIdentifier(
+      raw.id,
+      `preset_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    );
+    if (FORBIDDEN_PROTO_KEYS.has(id)) return null;
+
+    const recordType =
+      raw.recordType === RECORD_TYPES.TIME ? RECORD_TYPES.TIME : RECORD_TYPES.SETS;
+    const label = String(raw.label || '').trim().slice(0, 30);
+    const now = new Date().toISOString();
+
+    if (recordType === RECORD_TYPES.TIME) {
+      const rawMin = Math.max(0, Math.min(6000, Number(raw.minutes) || 0));
+      const rawSec = Math.max(0, Math.min(360000, Number(raw.seconds) || 0));
+      const totalSec = Math.max(1, Math.round(rawMin * 60 + rawSec));
+      const rawDist = Number(raw.distanceKm);
+      const distanceKm =
+        Number.isFinite(rawDist) && rawDist > 0
+          ? Math.min(10000, Math.round(rawDist * 100) / 100)
+          : null;
+      return {
+        id,
+        exerciseId,
+        label,
+        recordType,
+        minutes: Math.floor(totalSec / 60),
+        seconds: totalSec % 60,
+        distanceKm,
+        reps: null,
+        sets: null,
+        weightKg: null,
+        createdAt: typeof raw.createdAt === 'string' ? raw.createdAt.slice(0, 40) : now,
+        updatedAt: now,
+      };
+    }
+
+    const reps = Math.max(1, Math.min(10000, Math.floor(Number(raw.reps) || 0)));
+    const sets = Math.max(1, Math.min(1000, Math.floor(Number(raw.sets) || 0)));
+    const rawWeight = Number(raw.weightKg);
+    const weightKg =
+      Number.isFinite(rawWeight) && rawWeight > 0
+        ? Math.min(5000, Math.round(rawWeight * 100) / 100)
+        : null;
+
+    return {
+      id,
+      exerciseId,
+      label,
+      recordType,
+      minutes: null,
+      seconds: null,
+      distanceKm: null,
+      reps,
+      sets,
+      weightKg,
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt.slice(0, 40) : now,
+      updatedAt: now,
+    };
+  }
+
+  function sanitizePresetsList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const maxPerEx = window.WorkoutModels.PRESET_MAX_PER_EXERCISE || 20;
+    const perExCounts = {};
+    const out = [];
+    for (let i = 0; i < arr.length && out.length < 2000; i++) {
+      const cleaned = sanitizePresetEntry(arr[i]);
+      if (!cleaned) continue;
+      const curCount = perExCounts[cleaned.exerciseId] || 0;
+      if (curCount >= maxPerEx) continue;
+      perExCounts[cleaned.exerciseId] = curCount + 1;
+      out.push(cleaned);
+    }
+    return out;
+  }
+
+  function getAllPresets() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.EXERCISE_PRESETS);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return sanitizePresetsList(parsed);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveAllPresets(presets) {
+    localStorage.setItem(STORAGE_KEYS.EXERCISE_PRESETS, JSON.stringify(presets));
+    scheduleAutoFileSave();
+  }
+
+  function getPresetsForExercise(exerciseId) {
+    return getAllPresets().filter((p) => p.exerciseId === exerciseId);
+  }
+
+  function addExercisePreset(params) {
+    const maxPerEx = window.WorkoutModels.PRESET_MAX_PER_EXERCISE || 20;
+    const all = getAllPresets();
+    const existingForEx = all.filter((p) => p.exerciseId === params.exerciseId);
+    if (existingForEx.length >= maxPerEx) {
+      throw new Error(`종목당 자주 쓰는 기록은 최대 ${maxPerEx}개까지 저장할 수 있습니다.`);
+    }
+    const created = sanitizePresetEntry(params);
+    if (!created) {
+      throw new Error('올바른 수치 형식이 아닙니다.');
+    }
+    all.push(created);
+    saveAllPresets(all);
+    return created;
+  }
+
+  function updateExercisePreset(presetId, params) {
+    const all = getAllPresets();
+    const idx = all.findIndex((p) => p.id === presetId);
+    if (idx === -1) return null;
+    const updated = sanitizePresetEntry({
+      ...all[idx],
+      ...params,
+      id: all[idx].id,
+      exerciseId: all[idx].exerciseId,
+      createdAt: all[idx].createdAt,
+    });
+    if (!updated) return null;
+    all[idx] = updated;
+    saveAllPresets(all);
+    return updated;
+  }
+
+  function deleteExercisePreset(presetId) {
+    const all = getAllPresets();
+    const filtered = all.filter((p) => p.id !== presetId);
+    saveAllPresets(filtered);
+    return filtered.length !== all.length;
+  }
+
+  /**
    * 데이터 백업용 JSON 객체 생성
    */
   function exportBackupData() {
@@ -523,6 +669,7 @@ window.WorkoutRepository = (function () {
       exerciseOrder: getExerciseOrder(),
       exerciseOverrides: getExerciseOverrides(),
       balanceCategories: getBalanceCategoryKeys(),
+      exercisePresets: getAllPresets(),
     };
   }
 
@@ -573,6 +720,12 @@ window.WorkoutRepository = (function () {
     }
     if (Array.isArray(data.balanceCategories)) {
       saveBalanceCategoryKeys(data.balanceCategories);
+    }
+    if (Array.isArray(data.exercisePresets)) {
+      localStorage.setItem(
+        STORAGE_KEYS.EXERCISE_PRESETS,
+        JSON.stringify(sanitizePresetsList(data.exercisePresets))
+      );
     }
     saveAllLogs(sanitizedLogs);
     return sanitizedLogs.length;
@@ -1107,6 +1260,11 @@ window.WorkoutRepository = (function () {
     restoreDefaultExercises,
     getBalanceCategoryKeys,
     saveBalanceCategoryKeys,
+    getAllPresets,
+    getPresetsForExercise,
+    addExercisePreset,
+    updateExercisePreset,
+    deleteExercisePreset,
     exportBackupData,
     importBackupData,
     clearAllData,

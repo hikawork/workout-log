@@ -1111,6 +1111,140 @@ body {
   text-overflow: ellipsis;
 }
 
+/* 종목별 자주 쓰는 기록(프리셋) */
+.saved-presets-section {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.saved-presets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.saved-presets-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.saved-presets-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.preset-save-current-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-highlight);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.preset-save-current-btn:hover {
+  background: var(--primary);
+  color: var(--primary-text-on);
+}
+
+.saved-presets-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saved-presets-empty {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.saved-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-solid);
+  overflow: hidden;
+  max-width: 100%;
+  transition: border-color 0.15s;
+}
+
+.saved-preset-chip:hover {
+  border-color: var(--border-highlight);
+}
+
+.saved-preset-apply-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 9px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.saved-preset-apply-btn:hover .saved-preset-name {
+  color: var(--primary);
+}
+
+.saved-preset-name {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.saved-preset-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.2;
+}
+
+.saved-preset-icon-btn {
+  border: none;
+  border-left: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  width: 26px;
+  align-self: stretch;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.saved-preset-icon-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.saved-preset-icon-btn.del:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .add-exercise-chip {
   border-style: dashed;
   background: transparent;
