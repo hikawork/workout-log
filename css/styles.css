@@ -1937,6 +1937,14 @@ body {
 .nav-label {
   font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 380px) {
+  .nav-label {
+    font-size: 10px;
+  }
 }
 
 /* 커스텀 운동 모달 */
@@ -2557,4 +2565,21 @@ body {
   align-items: center;
   gap: 5px;
   text-decoration: none;
+}
+
+.app-version-meta {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.app-version-meta strong {
+  color: var(--text-secondary);
+  font-weight: 800;
 }

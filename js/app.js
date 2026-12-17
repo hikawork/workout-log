@@ -9,6 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
+  const APP_VERSION = 'v1.5.0';
+  const APP_BUILD_DATE = '2026.12.18';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
@@ -99,6 +101,7 @@
    */
   function init() {
     initTheme();
+    renderAppVersion();
     renderCustomCategoryPicker();
     renderCustomIconPicker();
     selectExerciseForDate(state.selectedExerciseId);
@@ -118,6 +121,16 @@
     if (!('serviceWorker' in navigator)) return;
     if (!window.location.protocol.startsWith('http')) return;
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  /**
+   * 앱 정보 카드에 현재 앱 버전 표시
+   */
+  function renderAppVersion() {
+    const badgeEl = document.getElementById('app-version-badge');
+    const textEl = document.getElementById('app-version-text');
+    if (badgeEl) badgeEl.textContent = APP_VERSION;
+    if (textEl) textEl.textContent = `${APP_VERSION} (${APP_BUILD_DATE})`;
   }
 
   /**
