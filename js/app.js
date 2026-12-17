@@ -1403,6 +1403,43 @@
   }
 
   /**
+   * 선택된 입력 폼의 값과 요약 텍스트만 제자리에서 갱신 (모바일 스크롤 튐 방지)
+   */
+  function updateInputFormValuesInPlace() {
+    const minEl = document.getElementById('input-minutes');
+    const secEl = document.getElementById('input-seconds');
+    const distEl = document.getElementById('input-distance');
+    const repsEl = document.getElementById('input-reps');
+    const setsEl = document.getElementById('input-sets');
+    const weightEl = document.getElementById('input-weight');
+    const noteEl = document.getElementById('input-note');
+
+    if (minEl) minEl.value = state.form.minutes;
+    if (secEl) secEl.value = state.form.seconds;
+    if (distEl) distEl.value = state.form.distanceKm;
+    if (repsEl) repsEl.value = state.form.reps;
+    if (setsEl) setsEl.value = state.form.sets;
+    if (weightEl) weightEl.value = state.form.weightKg;
+    if (noteEl) noteEl.value = state.form.note;
+
+    const durationTextEl = document.getElementById('time-duration-text');
+    if (durationTextEl) {
+      const durationText = Models.formatDuration(state.form.minutes, state.form.seconds);
+      durationTextEl.innerHTML = `TOTAL TIME · 총 운동 시간 = <strong>${escapeHtml(
+        durationText
+      )}</strong>`;
+    }
+
+    const volumeTextEl = document.getElementById('sets-volume-text');
+    if (volumeTextEl) {
+      const repsVal = Number(state.form.reps) || 0;
+      const setsVal = Number(state.form.sets) || 0;
+      const total = repsVal * setsVal;
+      volumeTextEl.innerHTML = `TOTAL VOLUME · ${repsVal}회 × ${setsVal}세트 = <strong>${total}회</strong>`;
+    }
+  }
+
+  /**
    * 운동 기록 저장 (수정 모드일 때는 알림창 후 일별 달력으로 이동)
    */
   function handleSaveWorkout(forceAddNew = false) {
@@ -1858,7 +1895,7 @@
         } else {
           state.form[field] = Math.max(0, (Number(state.form[field]) || 0) + delta);
         }
-        renderInputForm();
+        updateInputFormValuesInPlace();
         return;
       }
 
@@ -1875,7 +1912,7 @@
         } else {
           state.form[field] = '';
         }
-        renderInputForm();
+        updateInputFormValuesInPlace();
         return;
       }
 
@@ -1895,7 +1932,7 @@
         } else {
           state.form[field] = Math.max(0, (Number(state.form[field]) || 0) + val);
         }
-        renderInputForm();
+        updateInputFormValuesInPlace();
         return;
       }
 
@@ -1912,7 +1949,7 @@
             state.form.sets = lastLog.sets || '';
             state.form.weightKg = lastLog.weightKg ?? '';
           }
-          renderInputForm();
+          updateInputFormValuesInPlace();
           showToast('직전 기록 수치를 채웠습니다!');
         }
         return;

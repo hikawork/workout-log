@@ -224,6 +224,14 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+button,
+input,
+select,
+textarea,
+.exercise-chip {
+  touch-action: manipulation;
+}
+
 body {
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-outer);
@@ -248,7 +256,7 @@ body {
   flex-direction: column;
   position: relative;
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.45);
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.25s ease;
 }
 
@@ -495,6 +503,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-anchor: none;
 }
 
 .tab-panel {
@@ -1392,12 +1401,12 @@ body {
 
 .text-input {
   width: 100%;
-  height: 42px;
+  height: 44px;
   border-radius: 12px;
   border: 1px solid var(--border-color);
   background: var(--bg-input);
   padding: 0 14px;
-  font-size: 13.5px;
+  font-size: 16px;
   color: var(--text-primary);
 }
 
