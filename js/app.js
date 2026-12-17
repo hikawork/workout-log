@@ -1783,11 +1783,15 @@
       themePopover?.classList.remove('open');
     });
 
-    // 하단 탭 전환
+    // 하단 탭 전환 ('운동 기록' 선택 시 가장 상단으로 이동)
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => {
-        switchTab(btn.dataset.tab);
+        const targetTab = btn.dataset.tab;
+        switchTab(targetTab);
         renderAll();
+        if (targetTab === 'log') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       });
     });
 
