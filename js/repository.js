@@ -1213,11 +1213,29 @@ window.WorkoutRepository = (function () {
       return backupHandle.name;
     }
 
-    // 모바일 및 일반 브라우저: 저장할 파일 이름을 직접 입력받아 다운로드
-    const inputName = window.prompt(
-      '백업 저장할 파일 이름을 입력해 주세요:',
-      defaultName
-    );
+    const payload = JSON.stringify(exportBackupData(), null, 2);
+
+    // 모바일(iOS Safari / PWA 포함): Web Share API 지원 시 바로 공유 시트(파일에 저장 → iCloud Drive) 호출
+    if (typeof navigator.share === 'function' && typeof File === 'function') {
+      try {
+        const shareFile = new File([payload], defaultName, { type: 'application/json' });
+        if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
+          await navigator.share({
+            files: [shareFile],
+            title: defaultName,
+          });
+          return defaultName;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw err;
+        }
+        // 파일 공유 미지원/제한 시 일반 다운로드 방식으로 폴백
+      }
+    }
+
+    // 일반 브라우저 폴백: 저장할 파일 이름을 입력받아 Blob 다운로드 (iOS Safari 비동기 읽기 대비 URL 지연 해제)
+    const inputName = window.prompt('백업 저장할 파일 이름을 입력해 주세요:', defaultName);
     if (inputName === null) {
       const abortErr = new Error('취소됨');
       abortErr.name = 'AbortError';
@@ -1228,7 +1246,6 @@ window.WorkoutRepository = (function () {
       cleanName += '.json';
     }
 
-    const payload = JSON.stringify(exportBackupData(), null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1237,7 +1254,7 @@ window.WorkoutRepository = (function () {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
     return cleanName;
   }
 

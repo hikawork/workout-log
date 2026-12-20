@@ -650,6 +650,9 @@ body {
 }
 
 .sync-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid var(--border-color);
