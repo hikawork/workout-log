@@ -9,8 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
-  const APP_VERSION = 'v1.6.3';
-  const APP_BUILD_DATE = '2026.12.21 07:59';
+  const APP_VERSION = 'v1.6.4';
+  const APP_BUILD_DATE = '2026.12.21 11:22';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
@@ -613,7 +613,37 @@
     if (bar) {
       bar.classList.remove('connected', 'needs-perm', 'disconnected');
 
-      if (info.status === 'connected') {
+      if (!info.supported) {
+        if (info.status === 'connected') {
+          bar.classList.add('connected');
+          bar.innerHTML = `
+            <div class="sync-status-header" style="justify-content: space-between">
+              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0">
+                <span class="sync-status-pill connected">
+                  <span class="sync-dot"></span>
+                  <span>기기 저장 + 자동 다운로드 중</span>
+                </span>
+                <span class="sync-file-pill">📄 ${escapeHtml(info.fileName)}</span>
+              </div>
+              <button type="button" class="sync-action-btn" data-sync-act="goto-backup">백업 관리 ›</button>
+            </div>
+          `;
+        } else {
+          bar.classList.add('disconnected');
+          bar.innerHTML = `
+            <div class="sync-status-header" style="justify-content: space-between">
+              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0">
+                <span class="sync-status-pill disconnected">
+                  <span class="sync-dot"></span>
+                  <span>기기 내 브라우저 저장 중</span>
+                </span>
+                <span class="sync-saved-time">iCloud·파일 백업은 백업 관리에서 가능</span>
+              </div>
+              <button type="button" class="sync-action-btn" data-sync-act="goto-backup">백업 관리 ›</button>
+            </div>
+          `;
+        }
+      } else if (info.status === 'connected') {
         bar.classList.add('connected');
         bar.innerHTML = `
           <div class="sync-status-header">
@@ -641,21 +671,16 @@
         `;
       } else {
         bar.classList.add('disconnected');
-        const pillText = info.supported ? '브라우저 임시 저장 중' : '기기 저장소 사용 중';
-        const subText = info.supported
-          ? '로컬 파일 연결은 백업 관리에서 설정'
-          : 'iCloud·파일 백업은 백업 관리에서 가능';
-        const btnText = info.supported ? '파일 설정 ›' : '백업 관리 ›';
         bar.innerHTML = `
           <div class="sync-status-header" style="justify-content: space-between">
             <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0">
               <span class="sync-status-pill disconnected">
                 <span class="sync-dot"></span>
-                <span>${pillText}</span>
+                <span>브라우저 임시 저장 중</span>
               </span>
-              <span class="sync-saved-time">${subText}</span>
+              <span class="sync-saved-time">로컬 파일 연결은 백업 관리에서 설정</span>
             </div>
-            <button type="button" class="sync-action-btn" data-sync-act="goto-backup">${btnText}</button>
+            <button type="button" class="sync-action-btn" data-sync-act="goto-backup">파일 설정 ›</button>
           </div>
         `;
       }
@@ -664,20 +689,22 @@
     const backupSyncBox = document.getElementById('backup-sync-controls');
     if (backupSyncBox) {
       if (!info.supported) {
-        // 모바일/일반 브라우저: iOS 공유 시트(iCloud Drive 저장) + 네이티브 label 파일 선택 지원
+        // 모바일/일반 브라우저: 상단 상태 바와 동일한 문구로 통일
+        const isAutoDownload = info.status === 'connected';
         backupSyncBox.innerHTML = `
           <div class="backup-sync-status">
-            <span class="sync-status-pill disconnected">
+            <span class="sync-status-pill ${isAutoDownload ? 'connected' : 'disconnected'}">
               <span class="sync-dot"></span>
-              <span>기기 내 브라우저 저장 중</span>
+              <span>${isAutoDownload ? '기기 저장 + 자동 다운로드 중' : '기기 내 브라우저 저장 중'}</span>
             </span>
+            ${isAutoDownload ? `<span class="sync-file-pill">📄 ${escapeHtml(info.fileName)}</span>` : ''}
             <span class="sync-saved-time">저장 시 '파일에 저장'으로 iCloud·기기에 백업하고, 불러오기로 복원할 수 있어요</span>
           </div>
           <div class="sync-btn-group">
             <button type="button" class="sync-action-btn primary" data-sync-act="save-backup-as">💾 백업 파일 저장 (JSON)</button>
             <label for="import-json-input" class="sync-action-btn">📂 백업 파일 불러오기</label>
             ${
-              info.status === 'connected'
+              isAutoDownload
                 ? `<button type="button" class="sync-action-btn" data-sync-act="disconnect">🔌 자동 다운로드 해제</button>`
                 : ''
             }
