@@ -1749,6 +1749,41 @@ body {
   margin-bottom: 8px;
 }
 
+/* 달력 · 통계 탭 서브 뷰 전환 (안 A) */
+.sub-view-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  background: var(--bg-card);
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+}
+
+.sub-view-btn {
+  padding: 10px 8px;
+  border-radius: 11px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.sub-view-btn.active {
+  background: var(--primary);
+  color: var(--primary-text-on);
+  box-shadow: 0 4px 12px var(--primary-glow);
+}
+
+.history-subview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 /* 캘린더 탭 */
 .calendar-header-nav {
   display: flex;

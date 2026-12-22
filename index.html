@@ -16,7 +16,7 @@
     />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link rel="manifest" href="./manifest.json" />
-    <link rel="stylesheet" href="./css/styles.css?v=20261223_1" />
+    <link rel="stylesheet" href="./css/styles.css?v=20261223_2" />
   </head>
   <body>
     <div class="app-shell">
@@ -104,88 +104,104 @@
           </div>
         </section>
 
-        <!-- ==================== 탭 2: 일별 달력 ==================== -->
+        <!-- ==================== 탭 2: 달력 · 통계 ==================== -->
         <section id="tab-calendar" class="tab-panel">
-          <div class="card">
-            <div class="calendar-header-nav">
-              <button type="button" id="cal-prev-month" class="date-step-btn">‹</button>
-              <div id="cal-month-title" class="calendar-month-title"></div>
-              <button type="button" id="cal-next-month" class="date-step-btn">›</button>
-            </div>
-
-            <div class="calendar-weekdays">
-              <span style="color: #fb7185">SUN</span>
-              <span>MON</span>
-              <span>TUE</span>
-              <span>WED</span>
-              <span>THU</span>
-              <span>FRI</span>
-              <span style="color: #38bdf8">SAT</span>
-            </div>
-
-            <div id="calendar-grid" class="calendar-grid"></div>
+          <!-- 서브 뷰 전환 (안 A: 일별 달력 <-> 운동 통계) -->
+          <div class="sub-view-tabs" role="tablist" aria-label="달력 및 통계 보기 전환">
+            <button type="button" class="sub-view-btn active" data-history-view="calendar" role="tab">
+              📅 일별 달력
+            </button>
+            <button type="button" class="sub-view-btn" data-history-view="stats" role="tab">
+              📊 운동 통계
+            </button>
           </div>
 
-          <!-- 달력에서 선택한 날짜의 상세 내역 -->
-          <div class="card">
-            <div class="card-header">
-              <div id="cal-selected-date-title" class="card-title"></div>
-              <button type="button" id="cal-jump-to-log-btn" class="today-pill-btn">
-                + 운동 추가 / 수정
-              </button>
+          <!-- 서브 뷰 1: 일별 달력 -->
+          <div id="history-view-calendar" class="history-subview">
+            <div class="card">
+              <div class="calendar-header-nav">
+                <button type="button" id="cal-prev-month" class="date-step-btn">‹</button>
+                <div id="cal-month-title" class="calendar-month-title"></div>
+                <button type="button" id="cal-next-month" class="date-step-btn">›</button>
+              </div>
+
+              <div class="calendar-weekdays">
+                <span style="color: #fb7185">SUN</span>
+                <span>MON</span>
+                <span>TUE</span>
+                <span>WED</span>
+                <span>THU</span>
+                <span>FRI</span>
+                <span style="color: #38bdf8">SAT</span>
+              </div>
+
+              <div id="calendar-grid" class="calendar-grid"></div>
             </div>
-            <div id="cal-selected-log-list" class="log-list"></div>
+
+            <!-- 달력에서 선택한 날짜의 상세 내역 -->
+            <div class="card">
+              <div class="card-header">
+                <div id="cal-selected-date-title" class="card-title"></div>
+                <button type="button" id="cal-jump-to-log-btn" class="today-pill-btn">
+                  + 운동 추가 / 수정
+                </button>
+              </div>
+              <div id="cal-selected-log-list" class="log-list"></div>
+            </div>
+          </div>
+
+          <!-- 서브 뷰 2: 운동 통계 -->
+          <div id="history-view-stats" class="history-subview" style="display: none">
+            <!-- 기간 선택 필터 -->
+            <div class="period-tabs">
+              <button type="button" class="period-tab-btn" data-period="week">이번 주</button>
+              <button type="button" class="period-tab-btn active" data-period="month">이번 달</button>
+              <button type="button" class="period-tab-btn" data-period="days30">최근 30일</button>
+              <button type="button" class="period-tab-btn" data-period="all">전체</button>
+            </div>
+
+            <!-- 핵심 요약 KPI 4종 -->
+            <div id="stats-kpi-grid" class="kpi-grid"></div>
+
+            <!-- 내 운동 밸런스 원형 레이더 그래프 (3~8개 항목 사용자 맞춤) -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">
+                  <span class="section-step-pill">BALANCE</span>
+                  <span>내 운동 밸런스</span>
+                </div>
+                <button type="button" id="open-balance-config-btn" class="ex-manage-toggle-btn">
+                  ⚙️ 항목 구성
+                </button>
+              </div>
+              <div id="radar-period-goal-badge" style="font-size: 11px; color: var(--text-secondary); font-weight: 700; margin: -6px 0 8px;"></div>
+              <div id="stats-radar-container" class="radar-section"></div>
+            </div>
+
+            <!-- 기간별 운동 추이 그래프 -->
+            <div class="card">
+              <div class="card-header">
+                <div id="stats-trend-title" class="card-title">기간별 운동량 추이</div>
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 700">분 / 세트 볼륨</span>
+              </div>
+              <div id="stats-trend-chart" class="trend-chart"></div>
+            </div>
+
+            <!-- 종목별 누적 통계 -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">
+                  <span class="section-step-pill">RANK</span>
+                  <span>종목별 상세 통계</span>
+                </div>
+              </div>
+              <div id="stats-exercise-breakdown" class="stat-ex-list"></div>
+            </div>
           </div>
         </section>
 
-        <!-- ==================== 탭 3: 통계 대시보드 ==================== -->
-        <section id="tab-stats" class="tab-panel">
-          <!-- 기간 선택 필터 -->
-          <div class="period-tabs">
-            <button type="button" class="period-tab-btn" data-period="week">이번 주</button>
-            <button type="button" class="period-tab-btn active" data-period="month">이번 달</button>
-            <button type="button" class="period-tab-btn" data-period="days30">최근 30일</button>
-            <button type="button" class="period-tab-btn" data-period="all">전체</button>
-          </div>
-
-          <!-- 핵심 요약 KPI 4종 -->
-          <div id="stats-kpi-grid" class="kpi-grid"></div>
-
-          <!-- 내 운동 밸런스 원형 레이더 그래프 (3~8개 항목 사용자 맞춤) -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">
-                <span class="section-step-pill">BALANCE</span>
-                <span>내 운동 밸런스</span>
-              </div>
-              <button type="button" id="open-balance-config-btn" class="ex-manage-toggle-btn">
-                ⚙️ 항목 구성
-              </button>
-            </div>
-            <div id="radar-period-goal-badge" style="font-size: 11px; color: var(--text-secondary); font-weight: 700; margin: -6px 0 8px;"></div>
-            <div id="stats-radar-container" class="radar-section"></div>
-          </div>
-
-          <!-- 기간별 운동 추이 그래프 -->
-          <div class="card">
-            <div class="card-header">
-              <div id="stats-trend-title" class="card-title">기간별 운동량 추이</div>
-              <span style="font-size: 11px; color: var(--text-muted); font-weight: 700">분 / 세트 볼륨</span>
-            </div>
-            <div id="stats-trend-chart" class="trend-chart"></div>
-          </div>
-
-          <!-- 종목별 누적 통계 -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">
-                <span class="section-step-pill">RANK</span>
-                <span>종목별 상세 통계</span>
-              </div>
-            </div>
-            <div id="stats-exercise-breakdown" class="stat-ex-list"></div>
-          </div>
-
+        <!-- ==================== 탭 3: 설정 (백업 · 앱 정보) ==================== -->
+        <section id="tab-settings" class="tab-panel">
           <!-- 데이터 관리 및 테스트용 샘플 데이터 -->
           <div class="card" id="data-backup-card">
             <div class="card-header">
@@ -203,11 +219,24 @@
             </div>
           </div>
 
+          <!-- 그래프 · 환경 설정 바로가기 -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">운동 밸런스 설정</div>
+              <button type="button" id="settings-open-balance-config-btn" class="ex-manage-toggle-btn">
+                ⚙️ 항목 구성
+              </button>
+            </div>
+            <p style="font-size: 12.5px; color: var(--text-secondary)">
+              달력 · 통계 화면의 원형 밸런스 그래프에 표시할 카테고리를 3~8개까지 직접 고를 수 있습니다.
+            </p>
+          </div>
+
           <!-- 앱 안내 · 도움말 · 개인정보처리방침 -->
           <div class="card">
             <div class="card-header">
               <div class="card-title">앱 정보 &amp; 고객 지원</div>
-              <span id="app-version-badge" class="section-step-pill">v1.6.5</span>
+              <span id="app-version-badge" class="section-step-pill">v1.7.0</span>
             </div>
             <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 12px">
               사용 방법과 자주 묻는 질문(FAQ), 개인정보처리방침 및 문의 안내를 확인할 수 있습니다.
@@ -219,7 +248,7 @@
             </div>
             <div class="app-version-meta">
               <span>현재 앱 버전</span>
-              <strong id="app-version-text">v1.6.5 (2026.12.23 07:58)</strong>
+              <strong id="app-version-text">v1.7.0 (2026.12.23 08:05)</strong>
             </div>
           </div>
         </section>
@@ -241,15 +270,14 @@
             <line x1="8" y1="2" x2="8" y2="6"></line>
             <line x1="3" y1="10" x2="21" y2="10"></line>
           </svg>
-          <span class="nav-label">일별 달력</span>
+          <span class="nav-label">달력 · 통계</span>
         </button>
-        <button type="button" class="nav-item" data-tab="stats">
+        <button type="button" class="nav-item" data-tab="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="20" x2="18" y2="10"></line>
-            <line x1="12" y1="20" x2="12" y2="4"></line>
-            <line x1="6" y1="20" x2="6" y2="14"></line>
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
-          <span class="nav-label">운동 통계 및 설정</span>
+          <span class="nav-label">설정</span>
         </button>
       </nav>
     </div>
@@ -349,10 +377,10 @@
     <div id="toast-msg" class="toast"></div>
 
     <!-- 모듈 스크립트 로드 -->
-    <script src="./js/icons.js?v=20261223_1"></script>
-    <script src="./js/models.js?v=20261223_1"></script>
-    <script src="./js/repository.js?v=20261223_1"></script>
-    <script src="./js/stats.js?v=20261223_1"></script>
-    <script src="./js/app.js?v=20261223_1"></script>
+    <script src="./js/icons.js?v=20261223_2"></script>
+    <script src="./js/models.js?v=20261223_2"></script>
+    <script src="./js/repository.js?v=20261223_2"></script>
+    <script src="./js/stats.js?v=20261223_2"></script>
+    <script src="./js/app.js?v=20261223_2"></script>
   </body>
 </html>

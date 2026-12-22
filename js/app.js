@@ -9,8 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
-  const APP_VERSION = 'v1.6.5';
-  const APP_BUILD_DATE = '2026.12.23 07:58';
+  const APP_VERSION = 'v1.7.0';
+  const APP_BUILD_DATE = '2026.12.23 08:05';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
@@ -72,7 +72,8 @@
 
   // 앱 상태
   const state = {
-    activeTab: 'log', // 'log' | 'calendar' | 'stats'
+    activeTab: 'log', // 'log' | 'calendar' | 'settings'
+    historyView: 'calendar', // 'calendar' | 'stats'
     selectedDate: Models.formatDateKey(new Date()),
     selectedExerciseId: 'running',
     editingLogId: null,
@@ -589,6 +590,20 @@
   }
 
   /**
+   * 달력 · 통계 탭 내부 서브 뷰 전환 상태 반영
+   */
+  function renderHistorySubView() {
+    const isCalendar = state.historyView !== 'stats';
+    document.querySelectorAll('.sub-view-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.historyView === (isCalendar ? 'calendar' : 'stats'));
+    });
+    const calView = document.getElementById('history-view-calendar');
+    const statsView = document.getElementById('history-view-stats');
+    if (calView) calView.style.display = isCalendar ? 'flex' : 'none';
+    if (statsView) statsView.style.display = isCalendar ? 'none' : 'flex';
+  }
+
+  /**
    * 전체 화면 갱신
    */
   function renderAll() {
@@ -598,6 +613,7 @@
     renderExerciseGrid();
     renderInputForm();
     renderDailyLogs();
+    renderHistorySubView();
     renderCalendarTab();
     renderStatsTab();
   }
@@ -1770,16 +1786,25 @@
   }
 
   /**
-   * 탭 전환 헬퍼
+   * 탭 전환 헬퍼 ('calendar' | 'stats'는 모두 '달력 · 통계' 탭의 서브 뷰로 매핑)
    */
   function switchTab(targetTab) {
-    state.activeTab = targetTab;
+    let navTab = targetTab;
+    if (targetTab === 'stats') {
+      navTab = 'calendar';
+      state.historyView = 'stats';
+    } else if (targetTab === 'calendar') {
+      navTab = 'calendar';
+      state.historyView = 'calendar';
+    }
+    state.activeTab = navTab;
     document.querySelectorAll('.nav-item').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === targetTab);
+      b.classList.toggle('active', b.dataset.tab === navTab);
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `tab-${targetTab}`);
+      panel.classList.toggle('active', panel.id === `tab-${navTab}`);
     });
+    renderHistorySubView();
   }
 
   /**
@@ -1903,7 +1928,7 @@
   async function handleFileSyncAction(act) {
     try {
       if (act === 'goto-backup') {
-        switchTab('stats');
+        switchTab('settings');
         renderAll();
         setTimeout(() => {
           document.getElementById('data-backup-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2017,14 +2042,37 @@
       themePopover?.classList.remove('open');
     });
 
-    // 하단 탭 전환 ('운동 기록' 선택 시 가장 상단으로 이동)
+    // 하단 탭 전환 ('운동 기록' 선택 시 가장 상단으로 이동, '달력 · 통계'는 직전 서브 뷰 유지)
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetTab = btn.dataset.tab;
-        switchTab(targetTab);
+        if (targetTab === 'calendar') {
+          state.activeTab = 'calendar';
+          document.querySelectorAll('.nav-item').forEach((b) => {
+            b.classList.toggle('active', b.dataset.tab === 'calendar');
+          });
+          document.querySelectorAll('.tab-panel').forEach((panel) => {
+            panel.classList.toggle('active', panel.id === 'tab-calendar');
+          });
+        } else {
+          switchTab(targetTab);
+        }
         renderAll();
         if (targetTab === 'log') {
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    });
+
+    // '달력 · 통계' 탭 내 서브 뷰 전환 (안 A)
+    document.querySelectorAll('.sub-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.historyView = btn.dataset.historyView === 'stats' ? 'stats' : 'calendar';
+        renderHistorySubView();
+        if (state.historyView === 'stats') {
+          renderStatsTab();
+        } else {
+          renderCalendarTab();
         }
       });
     });
@@ -2478,6 +2526,10 @@
 
     // 밸런스 그래프 항목 구성 모달 (3~8개 선택)
     document.getElementById('open-balance-config-btn')?.addEventListener('click', () => {
+      openBalanceConfigModal();
+    });
+
+    document.getElementById('settings-open-balance-config-btn')?.addEventListener('click', () => {
       openBalanceConfigModal();
     });
 
