@@ -1222,7 +1222,6 @@ window.WorkoutRepository = (function () {
         if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
           await navigator.share({
             files: [shareFile],
-            title: defaultName,
           });
           return defaultName;
         }

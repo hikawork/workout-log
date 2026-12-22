@@ -9,8 +9,8 @@
   const Repo = window.WorkoutRepository;
   const Stats = window.WorkoutStats;
 
-  const APP_VERSION = 'v1.6.4';
-  const APP_BUILD_DATE = '2026.12.21 11:22';
+  const APP_VERSION = 'v1.6.5';
+  const APP_BUILD_DATE = '2026.12.23 07:58';
   const THEME_STORAGE_KEY = 'workout_app_theme_v1';
 
   const THEMES = [
